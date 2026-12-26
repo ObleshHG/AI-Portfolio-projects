@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Portfolio Projects</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#132238;font:16px system-ui}main{max-width:900px;margin:auto;padding:35px 20px}h1{font-size:32px;margin:0 0 24px}section{background:white;border:1px solid #dbe3ef;border-radius:14px;padding:24px;margin:16px 0}h2{margin:0 0 14px;font-size:22px}label{display:block;margin:12px 0 6px;font-weight:600}input{max-width:100%;padding:12px;border:1px solid #a8b4c6;border-radius:7px;font:inherit}input[type=text]{width:100%}button{margin:10px 0;border:0;background:#1558a0;color:white;font:600 15px system-ui;padding:12px 18px;border-radius:8px;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eff5fb;padding:14px;border-radius:8px;min-height:48px;font:14px/1.5 system-ui}small{color:#475569}
+</style>
+<main><h1>AI Portfolio Projects</h1><small>Local demo: source retrieval works without credentials. An LLM API can be configured separately.</small>
+<section><h2>Document Q&amp;A</h2><label for="pdf">PDF document</label><input id="pdf" type="file" accept="application/pdf"><br><button id="upload">Upload PDF</button><label for="dq">Question</label><input id="dq" type="text" placeholder="What does this document say?"><button id="askDoc">Ask document</button><pre id="docResult" aria-live="polite">Upload a PDF to begin.</pre></section>
+<section><h2>Customer support assistant</h2><label for="sq">Question</label><input id="sq" type="text" placeholder="How long does shipping take?"><button id="askSupport">Ask support</button><button id="history">Conversation history</button><pre id="supportResult" aria-live="polite">Ask about returns, shipping, refunds or account help.</pre></section></main>
+<script>
+const el=id=>document.getElementById(id);let docId;const session=crypto.randomUUID().replaceAll('-','');
+async function request(path,options={}){const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw Error(data.detail||r.statusText);return data}
+async function run(id,fn){el(id).textContent="Working…";try{el(id).textContent=await fn()}catch(e){el(id).textContent=e.message}}
+function result(data){return data.answer+"\n\nMode: "+data.mode+"\nSources: "+data.sources.map(s=>s.label).join(", ")}
+const post=(path,data)=>request(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+el("upload").onclick=()=>run("docResult",async()=>{if(!el("pdf").files.length)throw Error("Choose a PDF first.");const form=new FormData();form.append("file",el("pdf").files[0]);const d=await request("/api/documents",{method:"POST",body:form});docId=d.document_id;return "Ready: "+d.passages+" source passages."});
+el("askDoc").onclick=()=>run("docResult",async()=>{if(!docId)throw Error("Upload a PDF first.");return result(await post("/api/documents/"+docId+"/ask",{question:el("dq").value}))});
+el("askSupport").onclick=()=>run("supportResult",async()=>result(await post("/api/support/ask",{session,question:el("sq").value})));
+el("history").onclick=()=>run("supportResult",async()=>{const d=await request("/api/support/history/"+session);return d.messages.map(m=>"You: "+m.question+"\nSupport: "+m.answer).join("\n\n")||"No messages yet."});
+</script></html>
